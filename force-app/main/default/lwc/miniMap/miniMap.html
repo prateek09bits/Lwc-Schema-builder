@@ -1,0 +1,15 @@
+<template>
+    <div class="minimap-container" onclick={handleMiniMapClick}>
+        <!-- Mini map nodes -->
+        <template for:each={miniMapNodes} for:item="node">
+            <div key={node.id} class="minimap-node" style={node.style} title={node.label}></div>
+        </template>
+        
+        <!-- Viewport indicator -->
+        <div class="minimap-viewport" 
+             style={viewportStyle}
+             onmousedown={handleViewportMouseDown}
+             title="Drag to navigate">
+        </div>
+    </div>
+</template>

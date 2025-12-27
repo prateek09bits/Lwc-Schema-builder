@@ -1,0 +1,17 @@
+<template>
+    <template if:false={isBuilderOpen}>
+        <div class="launcher-container">
+            <div class="launcher-card">
+                <h1>Schema Manager</h1>
+                <p>Manage your data model visually.</p>
+                <button class="launch-btn" onclick={openBuilder}>
+                    Open Schema Builder
+                </button>
+            </div>
+        </div>
+    </template>
+
+    <template if:true={isBuilderOpen}>
+        <c-schema-builder onclose={handleClose}></c-schema-builder>
+    </template>
+</template>

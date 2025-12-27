@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    <!-- Connector paths will be dynamically generated in LWC -->
+    <!-- This is a template SVG file -->
+    <defs>
+        <style>
+            .connector-line {
+                stroke: #10b981;
+                stroke-width: 2;
+                fill: none;
+                stroke-dasharray: 5,5;
+                opacity: 0.8;
+            }
+            .connector-line:hover {
+                stroke: #06b6d4;
+                opacity: 1;
+            }
+        </style>
+    </defs>
+    <!-- Example connectors -->
+    <path class="connector-line" d="M 125 90 Q 225 140 325 190"/>
+    <path class="connector-line" d="M 125 90 Q 325 90 525 90"/>
+</svg>

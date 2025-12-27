@@ -1,0 +1,282 @@
+<template>
+    <div class="schema-builder-container">
+        <div class="header-bar">
+            <div class="header-left">
+                <lightning-button-icon
+                    icon-name="utility:close"
+                    variant="brand"
+                    alternative-text="Close Builder"
+                    title="Close Schema Builder"
+                    onclick={handleCloseApp}
+                    class="close-app-btn slds-m-right_small"
+                ></lightning-button-icon>
+
+                <div class="divider"></div>
+
+                <template if:false={showSidebar}>
+                    <lightning-button-icon
+                        icon-name="utility:rows"
+                        variant="border-filled"
+                        alternative-text="Show Sidebar"
+                        onclick={toggleSidebar}
+                        class="sidebar-toggle"
+                    ></lightning-button-icon>
+                </template>
+                
+                <div class="workspace-badge">
+                    <lightning-icon icon-name="utility:file" size="x-small"></lightning-icon>
+                    <span class="workspace-name">{currentWorkspaceName}</span>
+                </div>
+            </div>
+
+            <div class="header-right">
+                <lightning-button
+                    label="New Workspace"
+                    icon-name="utility:add"
+                    onclick={openWorkspaceModal}
+                    class="btn-new"
+                ></lightning-button>
+
+                <lightning-button
+                    label="Save"
+                    icon-name="utility:save"
+                    variant="brand"
+                    onclick={saveCurrentWorkspace}
+                    disabled={isDisableSave}
+                    class="btn-save"
+                ></lightning-button>
+
+                <lightning-button-menu
+                    alternative-text="More Actions"
+                    icon-size="medium"
+                    menu-alignment="right"
+                >
+                    <lightning-menu-item label="Export Schema" icon-name="utility:download" value="export" onselect={exportWorkspace}></lightning-menu-item>
+                    <lightning-menu-item label="Import Schema" icon-name="utility:upload" value="import" onselect={triggerImport}></lightning-menu-item>
+                </lightning-button-menu>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class={sidebarClass}>
+                <div class="sidebar-header">
+                    <h3 class="sidebar-title">Components</h3>
+                    <lightning-button-icon
+                        icon-name="utility:close"
+                        variant="bare"
+                        alternative-text="Close"
+                        onclick={toggleSidebar}
+                    ></lightning-button-icon>
+                </div>
+
+                <div class="search-container">
+                    <lightning-input
+                        type="search"
+                        placeholder="Search components..."
+                        value={searchKey}
+                        onchange={handleSearch}
+                        class="search-input"
+                    ></lightning-input>
+                </div>
+
+                <div class="component-list">
+                    <template for:each={filteredComponents} for:item="cmp">
+                        <div
+                            key={cmp.name}
+                            class="component-item"
+                            draggable="true"
+                            data-name={cmp.name}
+                            ondragstart={handleDragStart}
+                        >
+                            <div class="component-icon">
+                                <lightning-icon icon-name="utility:component" size="small"></lightning-icon>
+                            </div>
+                            <div class="component-info">
+                                <div class="component-name">{cmp.name}</div>
+                                <template if:true={cmp.hasApexClasses}>
+                                    <div class="component-meta">{cmp.apexClassCount} Apex classes</div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template if:true={noComponents}>
+                        <div class="empty-state">
+                            <p>All components are on canvas</p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div
+                class="canvas-container"
+                onmousedown={startPan}
+                onmousemove={handleGlobalMouseMove} 
+                onmouseup={handleGlobalMouseUp}
+                ondragover={handleDragOver}
+                ondrop={handleDrop}
+            >
+                <div class="canvas-world" style={worldStyle}>
+                    <svg class="connections-svg" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <marker id="arrowhead-parent" marker-width="10" marker-height="10" ref-x="9" ref-y="3" orient="auto">
+                                <polygon points="0 0, 10 3, 0 6" fill="#0176d3" />
+                            </marker>
+                            <marker id="arrowhead-publish" marker-width="10" marker-height="10" ref-x="9" ref-y="3" orient="auto">
+                                <polygon points="0 0, 10 3, 0 6" fill="#2e844a" />
+                            </marker>
+                            <marker id="arrowhead-subscribe" marker-width="10" marker-height="10" ref-x="9" ref-y="3" orient="auto">
+                                <polygon points="0 0, 10 3, 0 6" fill="#8b44ac" />
+                            </marker>
+                            <marker id="arrowhead-uses" marker-width="10" marker-height="10" ref-x="9" ref-y="3" orient="auto">
+                                <polygon points="0 0, 10 3, 0 6" fill="#fe9339" />
+                            </marker>
+                        </defs>
+
+                        <template for:each={svgLines} for:item="line">
+                            <line
+                                key={line.key}
+                                x1={line.x1}
+                                y1={line.y1}
+                                x2={line.x2}
+                                y2={line.y2}
+                                stroke={line.color}
+                                stroke-width="2.5"
+                                stroke-dasharray={line.dashArray}
+                                marker-end={line.marker}
+                            ></line>
+                        </template>
+
+                        <template if:true={isConnecting}>
+                            <line
+                                x1={tempConnection.x1}
+                                y1={tempConnection.y1}
+                                x2={tempConnection.x2}
+                                y2={tempConnection.y2}
+                                stroke="#999"
+                                stroke-width="2"
+                                stroke-dasharray="5,5"
+                            ></line>
+                        </template>
+                    </svg>
+
+                    <template for:each={nodes} for:item="node">
+                        <div
+                            key={node.id}
+                            class="schema-node"
+                            style={node.style}
+                            data-id={node.id}
+                            data-label={node.label}
+                            onmousedown={startNodeMove}
+                            onmouseup={completeConnection} 
+                        >
+                            <div class="node-card">
+                                <div class="node-header">
+                                    <div class="node-title-section">
+                                        <div class="node-title">{node.label}</div>
+                                        <div class="node-type">LWC Component</div>
+                                    </div>
+                                    <lightning-button-icon
+                                        icon-name="utility:close"
+                                        variant="bare"
+                                        alternative-text="Remove"
+                                        size="small"
+                                        data-id={node.id}
+                                        data-label={node.label}
+                                        onclick={removeNode}
+                                        onmousedown={stopPropagation}
+                                        class="node-close-btn"
+                                    ></lightning-button-icon>
+                                </div>
+
+                                <template if:true={node.hasApexClasses}>
+                                    <div class="node-content">
+                                        <template for:each={node.apexClasses} for:item="apexClass">
+                                            <div key={apexClass} class="apex-class-item">
+                                                <div class="apex-dot"></div>
+                                                <span class="apex-name">{apexClass}</span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                            
+                            <div 
+                                class="node-port" 
+                                data-id={node.id} 
+                                onmousedown={startConnection}
+                                title="Drag to connect"
+                            ></div>
+                        </div>
+                    </template>
+                </div>
+
+                <div class="zoom-controls">
+                    <lightning-button-icon icon-name="utility:add" variant="border-filled" onclick={zoomIn}></lightning-button-icon>
+                    <div class="zoom-level">{zoomPercentage}%</div>
+                    <lightning-button-icon icon-name="utility:dash" variant="border-filled" onclick={zoomOut}></lightning-button-icon>
+                      
+                </div>
+                
+                <template if:true={showEmptyState}>
+                    <div class="canvas-empty-state">
+                        <lightning-icon icon-name="utility:insert_tag_field" size="large"></lightning-icon>
+                        <h3>Drag components here</h3>
+                        <p>Start building your LWC architecture</p>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <template if:true={showWorkspaceModal}>
+            <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container workspace-modal">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-text-heading_medium">Workspaces</h2>
+                        <lightning-button-icon icon-name="utility:close" variant="bare-inverse" onclick={closeWorkspaceModal} class="slds-modal__close"></lightning-button-icon>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <div class="new-workspace-section">
+                            <h3 class="slds-text-heading_small slds-m-bottom_small">Create New Workspace</h3>
+                            <div class="slds-grid slds-gutters">
+                                <div class="slds-col slds-size_3-of-4">
+                                    <lightning-input label="Workspace Name" value={newWorkspaceName} onchange={handleWorkspaceNameChange} placeholder="Enter workspace name..." variant="label-hidden"></lightning-input>
+                                </div>
+                                <div class="slds-col slds-size_1-of-4">
+                                    <lightning-button label="Create" variant="brand" onclick={createNewWorkspace} disabled={isCreateDisabled} class="slds-m-top_xx-small"></lightning-button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="workspace-list-section">
+                            <h3 class="slds-text-heading_small slds-m-bottom_small">Your Workspaces</h3>
+                            <template if:true={hasWorkspaces}>
+                                <div class="workspace-list">
+                                    <template for:each={workspaces} for:item="workspace">
+                                        <div key={workspace.id} class="workspace-card">
+                                            <div class="workspace-details">
+                                                <div class="workspace-title">{workspace.name}</div>
+                                                <div class="workspace-meta">{workspace.nodeCount} components • {workspace.lastModified}</div>
+                                            </div>
+                                            <div class="workspace-actions">
+                                                <lightning-button label="Open" variant="brand" data-id={workspace.id} onclick={loadWorkspace}></lightning-button>
+                                                <lightning-button-icon icon-name="utility:delete" variant="bare" alternative-text="Delete" data-id={workspace.id} onclick={deleteWorkspace}></lightning-button-icon>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template if:false={hasWorkspaces}>
+                                <div class="empty-workspace-state"><p>No workspaces yet. Create one to get started!</p></div>
+                            </template>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Close" variant="neutral" onclick={closeWorkspaceModal}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+        <input type="file" accept=".json" onchange={handleImport} class="hidden-file-input" lwc:ref="fileInput" />
+    </div>
+</template>
